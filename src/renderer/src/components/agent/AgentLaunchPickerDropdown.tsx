@@ -7,11 +7,12 @@ import {
   AGENT_PICKER_FOOTER_ROW_HEIGHT,
   AgentPickerAgentRail,
   agentPickerBodyHeight,
-  agentPickerWholeRowListHeight,
   AgentPickerBlankTerminalPane,
   returnToAgentRail,
+  SWITCHER_GEOMETRY,
   useAgentPickerRailPane,
-  type AgentPickerAgentRailProps
+  type AgentPickerAgentRailProps,
+  type AgentPickerRailVariant
 } from './AgentPickerAgentRail'
 import { AgentPickerChoiceRows, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useAgentPickerSetup } from './agent-launch-picker-drafts'
@@ -65,8 +66,8 @@ type AgentLaunchPickerDropdownProps = {
   choices?: readonly AgentPickerChoice[]
   /** A tile atop the agent rail, also listed by search; current when the form holds no agent. */
   blankTerminal?: AgentPickerChoice
-  /** Sizes the model list in whole rows of this height, and the body hugs it. */
-  rowPx?: number
+  /** Visual variant; `switcher` matches the in-chat switcher mock with a fixed whole-row list. */
+  variant?: AgentPickerRailVariant
   /** A row under the setup. */
   footer?: ReactNode
 }
@@ -74,7 +75,8 @@ type AgentLaunchPickerDropdownProps = {
 /** A form's agent dropdown: the agent rail beside the shared setup card, then where the agent opens. */
 export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps) {
   const t = useTranslate()
-  const { entries, agent, draftScope, onPaneChange, blankTerminal } = props
+  const { entries, agent, draftScope, onPaneChange, blankTerminal, variant = 'launch' } = props
+  const isSwitcher = variant === 'switcher'
   const leadingChoices = props.choices?.filter((choice) => choice.leading)
   const underChoices = props.choices?.filter((choice) => !choice.leading)
   const leadingRows = useRef<HTMLDivElement>(null)
@@ -125,7 +127,7 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
     blankTerminal,
     defaultAgent: props.defaultAgent,
     onSetDefault: props.onSetDefault,
-    matchingAgents: searching ? matchingAgents : undefined,
+    matchingAgents: isSwitcher && searching ? matchingAgents : undefined,
     onSelect: (next) => {
       setTerminalPane(false)
       showPane(next)
@@ -146,7 +148,7 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
       className="scrollbar-sleek flex min-h-0 flex-col overflow-x-hidden overflow-y-auto [&_[cmdk-list]]:min-h-18 [&_[cmdk-root]]:min-h-28"
       // Room for the rows around the rail: leading and trailing choices, effort, permission, Open as.
       style={
-        props.rowPx
+        isSwitcher
           ? undefined
           : {
               height: agentPickerBodyHeight(
@@ -175,12 +177,11 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
       ) : null}
       <AgentPickerAgentRail
         {...rail}
+        variant={variant}
         paneRef={railPane.paneRef}
         searchRef={terminalPane && blankTerminal ? undefined : railPane.searchRef}
         searching={searching}
-        listPx={
-          props.rowPx && agentPickerWholeRowListHeight(entries.length, !!blankTerminal, props.rowPx)
-        }
+        listPx={isSwitcher ? SWITCHER_GEOMETRY.list : undefined}
       />
       {terminalPane && blankTerminal ? (
         railPane.frame(
@@ -225,6 +226,7 @@ function AgentLaunchPickerPane({
   choices,
   leadingChoices,
   blankTerminal,
+  variant,
   onPick,
   onClose,
   onShowAgent,
@@ -319,14 +321,9 @@ function AgentLaunchPickerPane({
         picked.agent !== agent && row?.kind === 'chat' ? 'chat' : undefined
       )
     }
-    if (close) {
-      onClose()
-    } else {
-      onShowAgent(picked.agent)
-    }
+    ;(close ? onClose : () => onShowAgent(picked.agent))()
   }
   if (!setup.ready) {
-    // The rail stays put while the pane's setup loads.
     return frame(null)
   }
   const currentModel = value?.agent === agent ? value?.choices.model : undefined
@@ -343,6 +340,7 @@ function AgentLaunchPickerPane({
       onSearchQueryChange={onSearchQueryChange}
       frame={frame}
       searchSlot={searchSlot}
+      density={variant === 'switcher' ? 'switcher' : 'model'}
       search={{
         entries,
         current: agent ? { agent, model: currentModel } : undefined,
@@ -350,7 +348,7 @@ function AgentLaunchPickerPane({
         onPickAgent: pickAgent,
         choices,
         searchChoices: [...(leadingChoices ?? []), ...(blankTerminal ? [blankTerminal] : [])],
-        onMatches: onSearchMatches
+        onMatches: variant === 'switcher' ? onSearchMatches : undefined
       }}
       onDraftChange={(draft, edit) => {
         // Same as chats clears the permission through a choice edit, so a changed one counts too.

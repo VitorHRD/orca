@@ -12,9 +12,12 @@ import type {
   SessionOptionValue
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import {
+  nativeChatSessionChoiceLabel,
   nativeChatSessionChoiceShortLabel,
   type NativeChatSessionOptionSay
 } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
+import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 
 export function switchOptionsFromChoices(
   choices: AgentDedicatedChoices
@@ -130,20 +133,76 @@ export function buildHarnessSwitcherChatEntries(
   )
 }
 
-/** The pill's options label; a pick of another agent shows through pendingSwitch, localized. */
+/** The pill's options label; space-joined without dots, skipping a CLI-default pending effort. */
 export function harnessSwitchOptionsLabel(
   pendingSwitch: AgentSessionPendingProviderSwitchSummary | null,
   liveOptionsLabel: string,
   say: NativeChatSessionOptionSay
 ): string {
   if (!pendingSwitch) {
-    return liveOptionsLabel
+    return liveOptionsLabel.replaceAll(' · ', ' ')
   }
-  return pendingSwitch.effort
+  return pendingSwitch.effort && pendingSwitch.effort !== 'default'
     ? nativeChatSessionChoiceShortLabel(
         { value: pendingSwitch.effort, label: pendingSwitch.effort },
         say,
         'effort'
       )
     : ''
+}
+
+// Keep visible value text inside the accessible name for voice control (WCAG 2.5.3).
+const pillAccessibleName = (title: string, value: string, t: Translate = translate): string =>
+  value === title
+    ? title
+    : t('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
+        value0: title,
+        value1: value
+      })
+
+/** Accessible name, tooltip and aria-description for the composer option trigger. */
+export function sessionOptionTriggerCopy(
+  switching: boolean,
+  modelLabel: string,
+  optionsLabel: string,
+  shownAgentLabel: string | null,
+  knownModel: boolean,
+  pendingSwitch: AgentSessionPendingProviderSwitchSummary | null,
+  pendingSwitchHint: string | null,
+  effortLabel: string | null,
+  modelTitle: string,
+  optionsTitle: string,
+  t: Translate,
+  say: NativeChatSessionOptionSay
+) {
+  const fallback = t('components.native-chat.composer.modelAndEffort', 'Model and effort')
+  if (!switching) {
+    const tooltipLabel = knownModel
+      ? [modelLabel, effortLabel].filter(Boolean).join(' · ')
+      : fallback
+    const modelName = knownModel ? pillAccessibleName(modelTitle, tooltipLabel, t) : tooltipLabel
+    return {
+      accessibleName: optionsLabel
+        ? `${modelName}, ${pillAccessibleName(optionsTitle, optionsLabel, t)}`
+        : modelName,
+      tooltipLabel,
+      ariaDescription: undefined
+    }
+  }
+  const eff = pendingSwitch?.effort
+  const fullEffort = eff
+    ? eff === 'default'
+      ? t('agentPicker.effortDefault', 'Default')
+      : nativeChatSessionChoiceLabel({ value: eff, label: eff }, say, 'effort')
+    : effortLabel
+  const agentPart = shownAgentLabel && shownAgentLabel !== modelLabel ? shownAgentLabel : null
+  const visible = optionsLabel ? `${modelLabel} ${optionsLabel}` : modelLabel
+  return {
+    accessibleName: agentPart ? `${visible}, ${agentPart}` : visible,
+    tooltipLabel:
+      pendingSwitch || knownModel
+        ? [modelLabel, agentPart, fullEffort].filter(Boolean).join(' · ')
+        : (shownAgentLabel ?? fallback),
+    ariaDescription: [fullEffort, pendingSwitchHint].filter(Boolean).join('. ') || undefined
+  }
 }

@@ -38,9 +38,6 @@ type NativeChatHarnessSwitcherPopoverProps = {
   onNotePick: () => void
 }
 
-// Whole model rows, so the list never ends on a cut-off row.
-const COMPOSER_ROW_PX = 32
-
 function HarnessSwitcherBody({
   entries,
   harnessSwitch,
@@ -114,7 +111,7 @@ function HarnessSwitcherBody({
       draftScope={draftScope}
       disabled={harnessSwitch.switching || writing}
       selectAgentOnTab
-      rowPx={COMPOSER_ROW_PX}
+      variant="switcher"
       onPaneChange={onPaneChange}
       onPick={pick}
       onClose={close}

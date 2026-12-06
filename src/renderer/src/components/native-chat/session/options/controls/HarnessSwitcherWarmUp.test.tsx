@@ -83,7 +83,7 @@ function renderComposer(shown = true) {
       </TooltipProvider>
     </NativeChatPaneLifetime>
   )
-  return screen.getByRole('button', { name: /Model/ })
+  return screen.getByRole('button', { name: /^Opus, Claude/ })
 }
 
 it('reads no agents for a closed composer until its picker button is hovered or focused', () => {

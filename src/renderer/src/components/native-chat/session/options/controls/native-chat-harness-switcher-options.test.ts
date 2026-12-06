@@ -9,8 +9,10 @@ import {
 } from './HarnessSwitcherWarmUp'
 import {
   buildHarnessSwitcherChatEntries,
+  harnessSwitchOptionsLabel,
   liveHarnessPick
 } from './native-chat-harness-switcher-options'
+import { sayNativeChatSessionOptionEnglish } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 
 const select = (id: string, currentValue: string): SessionOptionDescriptor => ({
   id,
@@ -76,4 +78,24 @@ it('hands the warm agent read to the next shown composer when its holder leaves'
   releaseC()
   expect(harnessWarmUpHolder()).toBeNull()
   resetHarnessWarmUpForTests()
+})
+
+it('formats switching pill options with spaces and hides CLI-default pending effort', () => {
+  expect(harnessSwitchOptionsLabel(null, 'High · Fast', sayNativeChatSessionOptionEnglish)).toBe(
+    'High Fast'
+  )
+  expect(
+    harnessSwitchOptionsLabel(
+      { agent: 'codex', effort: 'xhigh' },
+      'Low',
+      sayNativeChatSessionOptionEnglish
+    )
+  ).toBe('XHigh')
+  expect(
+    harnessSwitchOptionsLabel(
+      { agent: 'opencode', effort: 'default' },
+      'Low',
+      sayNativeChatSessionOptionEnglish
+    )
+  ).toBe('')
 })

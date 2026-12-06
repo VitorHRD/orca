@@ -1,12 +1,11 @@
 import { expect, it } from 'vitest'
-import { agentPickerBodyHeight, agentPickerWholeRowListHeight } from './AgentPickerAgentRail'
+import { agentPickerBodyHeight, SWITCHER_GEOMETRY } from './AgentPickerAgentRail'
 
-it('ends a row-height list on a whole row above the rail, and leaves the launch picker as it was', () => {
-  for (const agents of [1, 5, 9, 14]) {
-    const px = agentPickerWholeRowListHeight(agents, false, 32)
-    // 4px of group padding, then whole rows.
-    expect((px - 4) % 32).toBe(0)
-    expect(px).toBeGreaterThanOrEqual(agents * 30 + 8)
-  }
+it('keeps the switcher body at 292px with exact 36px whole rows, and leaves the launch picker as on main', () => {
+  expect(SWITCHER_GEOMETRY).toEqual({ body: 292, search: 38, footer: 38, row: 36, list: 216 })
+  expect(SWITCHER_GEOMETRY.list % SWITCHER_GEOMETRY.row).toBe(0)
+  expect(SWITCHER_GEOMETRY.search + SWITCHER_GEOMETRY.list + SWITCHER_GEOMETRY.footer).toBe(
+    SWITCHER_GEOMETRY.body
+  )
   expect(agentPickerBodyHeight(5, true, 82)).toBe('calc(max(17rem, 197px) + 82px)')
 })

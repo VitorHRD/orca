@@ -70,6 +70,8 @@ export type AgentLaunchSetupPanelProps = {
   frame?: (pane: ReactNode) => ReactNode
   /** Optional portal slot above the rail + model pane for full-width cross-agent search. */
   searchSlot?: HTMLElement | null
+  /** Row and search bar density; `switcher` matches the in-chat switcher mock. */
+  density?: 'model' | 'switcher'
 }
 
 const unframed = (pane: ReactNode) => pane
@@ -92,8 +94,10 @@ export function AgentLaunchSetupPanel({
   onSearchQueryChange,
   children,
   frame = unframed,
-  searchSlot
+  searchSlot,
+  density = 'model'
 }: AgentLaunchSetupPanelProps) {
+  const isSwitcher = density === 'switcher'
   const t = useTranslate()
   const footer = useRef<AgentLaunchSetupFooterHandle>(null)
   const enterPick = useRef(false)
@@ -194,31 +198,25 @@ export function AgentLaunchSetupPanel({
         ?.closest('[data-agent-launch-picker]')
         ?.querySelector<HTMLElement>('[cmdk-input]')
     )?.focus({ preventScroll: true })
-  // Hidden while searching: a level set here would apply to this agent, not the results shown.
-  // The inline footer places effort first itself.
-  const optionRows = installed && !searching ? state.optionRows : []
+  // Hidden while searching in the launch picker; the switcher keeps its effort footer fixed.
+  const optionRows = installed && (isSwitcher || !searching) ? state.optionRows : []
   const searchInput = (
     <AgentLaunchSetupSearchInput
-      entry={entry}
+      {...{ entry, autoFocus, catalogPending, searchPlaceholder, searching }}
       inputRef={searchInputRef}
-      autoFocus={autoFocus}
       disabled={!search && state.modelDisabled}
-      catalogPending={catalogPending}
       value={modelQuery}
       onValueChange={updateModelQuery}
-      ariaLabel={t(
-        search ? 'agentPicker.searchAllModelsAndAgents' : 'agentPicker.searchModels',
-        search ? 'Search all models and agents' : 'Search models'
-      )}
-      placeholder={
-        searchPlaceholder ??
-        (search
-          ? t('agentPicker.searchAllModelsAndAgentsPlaceholder', 'Search all agents & models…')
-          : t('agentPicker.searchAgentModels', 'Search {{agent}} models…', { agent: entry.label }))
-      }
-      searching={searching}
+      variant={isSwitcher ? 'switcher' : 'pill'}
+      hasGlobalSearch={Boolean(search)}
     />
   )
+  const catalogBannerOutsideList = Boolean(isSwitcher && catalogMessage && !searching && hasModels)
+  const catalogStatus = catalogMessage ? (
+    <AgentPickerCatalogStatus
+      {...{ entry, message: catalogMessage, retryable: state.catalogRetryable }}
+    />
+  ) : null
   return (
     <div
       className={`flex w-full flex-col ${frame === unframed ? 'min-h-0' : 'shrink-0'}`}
@@ -250,7 +248,7 @@ export function AgentLaunchSetupPanel({
       {frame(
         <Command
           surface="inline"
-          density="model"
+          density={density}
           shouldFilter={!search}
           ref={modelList}
           {...highlight.command}
@@ -298,21 +296,21 @@ export function AgentLaunchSetupPanel({
           {searchSlot ? (
             createPortal(searchInput, searchSlot)
           ) : (
-            <div className="shrink-0 px-2 pt-2 pb-1">{searchInput}</div>
+            <div className={isSwitcher ? 'shrink-0' : 'shrink-0 px-2 pt-2 pb-1'}>{searchInput}</div>
           )}
           {!installed && !searching ? (
             <AgentLaunchInstallPrompt entry={entry} />
           ) : (
             <CommandList className="max-h-56 min-h-0 scroll-py-0" data-focus-behavior="page">
-              {catalogMessage && !searching ? (
-                <AgentPickerCatalogStatus
-                  entry={entry}
-                  message={catalogMessage}
-                  retryable={state.catalogRetryable}
-                />
-              ) : null}
+              {!searching && !catalogBannerOutsideList ? catalogStatus : null}
               {searching && !results.length && !agentResults.length && !choiceResults.length ? (
-                <div className="flex h-9 items-center px-2.5 text-xs text-muted-foreground">
+                <div
+                  className={
+                    isSwitcher
+                      ? 'px-3 py-6 text-center text-[13px] leading-5 text-muted-foreground'
+                      : 'flex h-9 items-center px-2.5 text-xs text-muted-foreground'
+                  }
+                >
                   {t('agentPicker.noModels', 'No models match your search.')}
                 </div>
               ) : null}
@@ -330,6 +328,7 @@ export function AgentLaunchSetupPanel({
                     current={search?.current}
                     disabled={disabled}
                     query={modelQuery}
+                    showLegacyTag={isSwitcher}
                     onPick={(setup) => search?.onPick(setup, takeEnterPick())}
                     onPickAgent={(candidate) => search?.onPickAgent(candidate, takeEnterPick())}
                   />
@@ -360,10 +359,14 @@ export function AgentLaunchSetupPanel({
           )}
         </Command>
       )}
+      {catalogBannerOutsideList && (
+        <div className="shrink-0 border-t border-border">{catalogStatus}</div>
+      )}
       {mode === 'select' ? (
         <>
           <AgentLaunchSetupSelectFooter
             {...{ entry, draft, optionRows, currentModel, installed, searching, disabled }}
+            density={density}
             onEdit={editDraft}
           >
             {children}

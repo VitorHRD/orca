@@ -18,7 +18,7 @@ export function HarnessPendingSwitchNotice({
   return (
     <div
       role="status"
-      className="flex items-center justify-between gap-2 border-t border-border px-2.5 py-1.5 text-xs text-muted-foreground"
+      className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-2.5 py-1.5 text-xs text-muted-foreground"
     >
       {/* A steer stays with the running agent, so only Cancel shows until a send would switch. */}
       <span>
