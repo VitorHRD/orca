@@ -36,6 +36,7 @@ import {
 import { usageLimitReplyPause } from './external-conversation-reply-pause'
 import { liveEmptyTurnRetry } from './external-conversation-reply-empty-retry'
 import { ConnectorReplyRecovery } from './external-conversation-reply-recovery'
+import { reportConversationFor } from './external-conversation-report-claim'
 import { endRestartCutTurns, heldTurnEnds } from './external-conversation-restart-cuts'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { canonicalOrcaSessionId } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
@@ -237,36 +238,33 @@ function connectorReplyOutbox(
   },
   signal: AbortSignal
 ): { fill: ConversationReplyFill; admitted: (sessionId: string) => void } {
-  const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
+  const host = getStructuredAgentSessionHost
+  const journal = () => host()?.deps.store.connectorReplies() ?? null
   const filled = () => runtime.getConnectorCloud?.()?.repliesFilled()
   const usageLimitDisposition = async (sessionId: string, turnItemId: string) =>
-    getStructuredAgentSessionHost()?.usageLimitContinue.disposition(sessionId, turnItemId)
-  const { retry, settleWith } = liveEmptyTurnRetry(journal, getStructuredAgentSessionHost, signal)
+    host()?.usageLimitContinue.disposition(sessionId, turnItemId)
+  const { retry, settleWith } = liveEmptyTurnRetry(journal, host, signal)
   const fill = conversationReplyFill(
     journal,
     filled,
     usageLimitReplyPause(journal, usageLimitDisposition, async (sessionId) => {
-      const shown = await getStructuredAgentSessionHost()?.readUsageLimitContinue(sessionId)
+      const shown = await host()?.readUsageLimitContinue(sessionId)
       return shown?.state === 'scheduled' ? (shown.continueAt ?? shown.resetsAt) : undefined
     }),
-    journalAskedByOwner(async (sessionId) =>
-      getStructuredAgentSessionHost()?.journalReads(sessionId)
-    ),
+    journalAskedByOwner(async (sessionId) => host()?.journalReads(sessionId)),
     retry
   )
   const recovery = new ConnectorReplyRecovery({
     journal,
-    chat: getStructuredAgentSessionHost,
-    hasSession: (sessionId) =>
-      getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId) != null,
-    isBot: (sessionId) =>
-      findLinksForSession(store, sessionId).some(({ link }) => Boolean(link.bot)),
+    chat: host,
+    hasSession: (sessionId) => host()?.deps.store.getConversation(sessionId) != null,
+    isBot: (sessionId) => findLinksForSession(store, sessionId).some(({ link }) => !!link.bot),
     agentOf: (sessionId) => findLinkForSession(store, sessionId)?.link.agent ?? '',
     fillTurn: fill,
     filled,
     usageLimitDisposition,
     retrySending: retry.sending,
-    // This start's own continuations of restart cuts claim first; whatever they left closes then.
+    reportConversationOf: (sessionId) => reportConversationFor(store, sessionId),
     ...(runtime.structuredAgentSessionLaunchContinuation
       ? { continuationsSettled: runtime.structuredAgentSessionLaunchContinuation.continued }
       : {})

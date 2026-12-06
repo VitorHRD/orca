@@ -19,6 +19,7 @@ import { connectorReplyWords } from '../../shared/agent-session/journal/journal-
 import { isSlackDirectMessage } from '../../shared/connectors/slack-direct-message'
 import type { TurnLeave } from './external-conversation-thread-leaves'
 export type { SlackMirrorTurn } from './slack-mirror'
+export { reportClaimMatchesLink } from './external-conversation-turn-opener'
 
 export type ChatTurnEnd = {
   ended: Omit<Extract<ConversationEvent, { kind: 'turn-ended' }>, 'origin'>
