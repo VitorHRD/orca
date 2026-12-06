@@ -190,10 +190,12 @@ export function sessionOptionTriggerCopy(
     }
   }
   const eff = pendingSwitch?.effort
-  const fullEffort = eff
-    ? eff === 'default'
-      ? t('agentPicker.effortDefault', 'Default')
-      : nativeChatSessionChoiceLabel({ value: eff, label: eff }, say, 'effort')
+  const fullEffort = pendingSwitch
+    ? eff
+      ? eff === 'default'
+        ? t('agentPicker.effortDefault', 'Default')
+        : nativeChatSessionChoiceLabel({ value: eff, label: eff }, say, 'effort')
+      : null
     : effortLabel
   const agentPart = shownAgentLabel && shownAgentLabel !== modelLabel ? shownAgentLabel : null
   const visible = optionsLabel ? `${modelLabel} ${optionsLabel}` : modelLabel

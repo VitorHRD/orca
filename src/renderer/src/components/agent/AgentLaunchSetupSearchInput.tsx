@@ -2,7 +2,6 @@ import type { Ref } from 'react'
 import { X } from 'lucide-react'
 import { CommandInput } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
-import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { AgentPickerRefreshModelsButton } from './AgentPickerRefreshModelsButton'
 import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 
@@ -60,17 +59,6 @@ export function AgentLaunchSetupSearchInput({
       onValueChange={onValueChange}
       aria-label={ariaLabel}
       placeholder={placeholder}
-      onKeyDown={
-        isSwitcher
-          ? (e) => {
-              if (value && e.key === 'Escape' && !isImeOwnedKeyboardEvent(e)) {
-                e.preventDefault()
-                e.stopPropagation()
-                onValueChange('')
-              }
-            }
-          : undefined
-      }
       trailing={
         isSwitcher && value ? (
           <button
